@@ -1,7 +1,7 @@
 // ③ 接続先の追加・編集ダイアログ / ⑧ 複製ダイアログ（同じ部品の3つのモード）
 
 import { ask } from "@tauri-apps/plugin-dialog";
-import { api, type Env, type Target, type TargetInput } from "../api";
+import { api, type Env, type LoginMethod, type Target, type TargetInput } from "../api";
 import { errMsg, h, icon, replaceChildren } from "./dom";
 import { openModal } from "./prod-dialog";
 import { isActive, on, refreshTargets, runtimeOf, select, store } from "./store";
@@ -12,6 +12,14 @@ const NAME_MAX = 64;
 const COPY_SUFFIX = " のコピー";
 const APP_RE = /^[a-z0-9-]+$/;
 const ENVS: Env[] = ["dev", "stg", "prod"];
+const LOGIN_METHODS: { value: LoginMethod; label: string }[] = [
+  { value: "login", label: "aws login" },
+  { value: "sso", label: "aws sso login" },
+];
+const LOGIN_HELP: Record<LoginMethod, string> = {
+  login: "AWSコンソールの認証情報でブラウザからログインします（aws login）",
+  sso: "IAM Identity Center（SSO）を設定したプロファイルで使います（aws sso login）",
+};
 const PORT_HELP = "初期値 13306。1024〜65535、ほかの接続先と同時に使う場合は重複不可";
 const PORT_HELP_SAME = "複製元と同じポートです。同時に接続する場合は変更してください";
 
@@ -24,6 +32,7 @@ export interface FormValues {
   env: Env;
   app: string;
   port: string;
+  loginMethod: LoginMethod;
 }
 
 type Mode =
@@ -53,7 +62,14 @@ function setError(f: Field, msg: string | null): void {
 }
 
 function valuesOf(t: Target): FormValues {
-  return { name: t.name, profile: t.profile, env: t.env, app: t.app, port: String(t.localPort) };
+  return {
+    name: t.name,
+    profile: t.profile,
+    env: t.env,
+    app: t.app,
+    port: String(t.localPort),
+    loginMethod: t.loginMethod ?? "login",
+  };
 }
 
 /** 「<name> のコピー」。64文字に収まるよう元の名前を切り詰める */
@@ -84,7 +100,7 @@ function openTargetDialog(mode: Mode): void {
       ? valuesOf(mode.target)
       : mode.kind === "duplicate"
         ? { ...mode.values, name: copyName(mode.values.name.trim() || mode.source.name) }
-        : { name: "", profile: "", env: "dev", app: "", port: String(DEFAULT_PORT) };
+        : { name: "", profile: "", env: "dev", app: "", port: String(DEFAULT_PORT), loginMethod: "login" };
 
   const nameIn = h("input", {
     id: `${p}-name`,
@@ -155,6 +171,38 @@ function openTargetDialog(mode: Mode): void {
   const dupError = h("span", { class: "dup-error", id: `${p}-env-err`, "aria-live": "polite" });
   const envSet = h("fieldset", { class: "field fieldset" }, h("legend", null, "環境"), segmented, dupError);
 
+  // ログイン方式（セグメント型2択、実体はラジオボタン）
+  let loginMethod: LoginMethod = init.loginMethod;
+  const methodHelp = h("span", { class: "help", id: `${p}-method-help` });
+  const methodSegs = LOGIN_METHODS.map(({ value, label }) => {
+    const r = h("input", {
+      type: "radio",
+      name: `${p}-method`,
+      value,
+      checked: value === loginMethod,
+      "aria-describedby": `${p}-method-help`,
+    });
+    r.addEventListener("change", () => {
+      if (r.checked) {
+        loginMethod = value;
+        paintMethod();
+      }
+    });
+    return h("label", { class: "seg seg-method" }, r, label);
+  });
+  const paintMethod = () => {
+    methodSegs.forEach((s, i) => s.classList.toggle("seg-on", LOGIN_METHODS[i].value === loginMethod));
+    methodHelp.textContent = LOGIN_HELP[loginMethod];
+  };
+  paintMethod();
+  const methodSet = h(
+    "fieldset",
+    { class: "field fieldset" },
+    h("legend", null, "ログイン方式"),
+    h("div", { class: "segmented segmented-2" }, methodSegs),
+    methodHelp,
+  );
+
   // 検索条件のプレビュー
   const pvBastion = h("span", { class: "mono" });
   const pvRds = h("span", { class: "mono" });
@@ -190,6 +238,7 @@ function openTargetDialog(mode: Mode): void {
     formError,
     fName.el,
     fProfile.el,
+    methodSet,
     envSet,
     fApp.el,
     fPort.el,
@@ -393,6 +442,7 @@ function openTargetDialog(mode: Mode): void {
         env,
         app: appIn.value.trim(),
         localPort: v.port,
+        loginMethod,
       };
       const res =
         mode.kind === "duplicate"
@@ -430,6 +480,7 @@ function openTargetDialog(mode: Mode): void {
       env,
       app: appIn.value.trim(),
       port: portIn.value,
+      loginMethod,
     };
     dialog.close();
     openDuplicateDialog(target, values);

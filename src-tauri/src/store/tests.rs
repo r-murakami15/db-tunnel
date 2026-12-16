@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::model::{Env, ImportJudgement};
+use crate::model::{Env, ImportJudgement, LoginMethod};
 
 /// キーチェーンが使えない状況の再現用
 struct FailingKeyProvider;
@@ -23,6 +23,7 @@ fn input(name: &str, profile: &str, env: Env, app: &str, port: Option<u16>) -> T
         env,
         app: app.into(),
         local_port: port,
+        login_method: LoginMethod::Login,
     }
 }
 
@@ -261,7 +262,7 @@ fn save_target_rules() {
 const IMPORT_JSON: &str = r#"{
   "version": 1,
   "targets": [
-    {"name": "A new name", "profile": "p", "env": "dev", "app": "a", "localPort": 14000},
+    {"name": "A new name", "profile": "p", "env": "dev", "app": "a", "localPort": 14000, "loginMethod": "sso"},
     {"name": "B", "profile": "p", "env": "stg", "app": "b"},
     {"name": "Bad", "profile": "p", "env": "xxx", "app": "c"},
     {"name": "C", "profile": "p", "env": "prod", "app": "c", "localPort": 15000}
@@ -311,8 +312,10 @@ fn import_preview_and_apply_overwrite() {
     let a2 = s2.target(&a.id).expect("上書きでも id は変わらない");
     assert_eq!(a2.name, "A new name");
     assert_eq!(a2.local_port, 14000);
+    assert_eq!(a2.login_method, LoginMethod::Sso);
     let b = s2.targets().iter().find(|t| t.app == "b").unwrap();
     assert_eq!(b.local_port, 13306);
+    assert_eq!(b.login_method, LoginMethod::Login);
 
     // プレビューは使い切り
     assert!(matches!(
@@ -472,4 +475,33 @@ fn duplicate_target_inserts_after_source() {
         store.duplicate_target("nope", input("X", "p", Env::Dev, "x", None)),
         Err(StoreError::NotFound(_))
     ));
+}
+
+#[test]
+fn login_method_defaults_and_persists() {
+    // ログイン方式が無い旧版の設定（接続先）は aws login として読む
+    let old: ConfigData = serde_json::from_str(
+        r#"{"targets":[{"id":"x","name":"A","profile":"p","env":"dev","app":"a","localPort":13306}]}"#,
+    )
+    .unwrap();
+    assert_eq!(old.targets[0].login_method, LoginMethod::Login);
+
+    let tmp = tempfile::tempdir().unwrap();
+    let keys = Arc::new(MemoryKeyProvider::new());
+    let mut s = open(tmp.path(), &keys);
+    let mut inp = input("A", "p", Env::Dev, "a", None);
+    inp.login_method = LoginMethod::Sso;
+    let a = s.save_target(inp).unwrap().target;
+    assert_eq!(a.login_method, LoginMethod::Sso);
+    let dup = s
+        .duplicate_target(&a.id, {
+            let mut i = input("B", "p", Env::Stg, "a", None);
+            i.login_method = LoginMethod::Sso;
+            i
+        })
+        .unwrap()
+        .target;
+    let s2 = open(tmp.path(), &keys);
+    assert_eq!(s2.target(&a.id).unwrap().login_method, LoginMethod::Sso);
+    assert_eq!(s2.target(&dup.id).unwrap().login_method, LoginMethod::Sso);
 }

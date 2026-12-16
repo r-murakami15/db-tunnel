@@ -26,10 +26,10 @@ const now = () => {
 let targets: Target[] = params.has("empty")
   ? []
   : [
-      { id: "t-dev", name: "Acme Portal", profile: "acme-portal", env: "dev", app: "acme-portal", localPort: 13306 },
-      { id: "t-stg", name: "Acme Portal", profile: "acme-portal", env: "stg", app: "acme-portal", localPort: 13306 },
-      { id: "t-prod", name: "Acme Portal", profile: "acme-portal", env: "prod", app: "acme-portal", localPort: 13308 },
-      { id: "t-bill", name: "Billing API", profile: "billing", env: "dev", app: "billing-api", localPort: 13307 },
+      { id: "t-dev", name: "Acme Portal", profile: "acme-portal", env: "dev", app: "acme-portal", localPort: 13306, loginMethod: "login" },
+      { id: "t-stg", name: "Acme Portal", profile: "acme-portal", env: "stg", app: "acme-portal", localPort: 13306, loginMethod: "login" },
+      { id: "t-prod", name: "Acme Portal", profile: "acme-portal", env: "prod", app: "acme-portal", localPort: 13308, loginMethod: "login" },
+      { id: "t-bill", name: "Billing API", profile: "billing", env: "dev", app: "billing-api", localPort: 13307, loginMethod: "sso" },
     ];
 
 const runtimes = new Map<string, TargetRuntime>();
@@ -97,11 +97,11 @@ if (!params.has("empty")) {
     hasPassword: true,
   });
   logs.set("t-bill", [
-    { targetId: "t-bill", time: now(), source: "app", stream: "stdout", text: "プロファイル billing で aws login を実行します" },
+    { targetId: "t-bill", time: now(), source: "app", stream: "stdout", text: "プロファイル billing で aws sso login を実行します" },
     { targetId: "t-bill", time: now(), source: "ssm", stream: "stderr", text: "Attempting to automatically open the SSO authorization page in your default browser." },
-    { targetId: "t-bill", time: now(), source: "app", stream: "stdout", text: "ブラウザでアカウントを選択してください…" },
+    { targetId: "t-bill", time: now(), source: "app", stream: "stdout", text: "ブラウザで表示されたコードを確認し、アクセスを許可してください…" },
   ]);
-  runtimes.set("t-bill", { ...idle("t-bill"), status: "loggingIn", message: "ブラウザでアカウントを選択してください" });
+  runtimes.set("t-bill", { ...idle("t-bill"), status: "loggingIn", message: "ブラウザでアクセスを許可してください" });
   // しばらくするとログインがタイムアウトしてエラーになる
   setTimeout(() => {
     if (rt("t-bill").status !== "loggingIn") return;
@@ -121,9 +121,10 @@ async function simulateConnect(t: Target): Promise<void> {
     if (cancelled.has(id)) throw new Error("cancelled");
   };
   try {
-    setRt({ ...idle(id), status: "loggingIn", message: "ブラウザでアカウントを選択してください" });
-    log(id, "app", `プロファイル ${t.profile} で aws login を実行します`);
-    log(id, "app", "ブラウザでアカウントを選択してください…");
+    const sso = t.loginMethod === "sso";
+    setRt({ ...idle(id), status: "loggingIn", message: sso ? "ブラウザでアクセスを許可してください" : "ブラウザでアカウントを選択してください" });
+    log(id, "app", `プロファイル ${t.profile} で ${sso ? "aws sso login" : "aws login"} を実行します`);
+    log(id, "app", sso ? "ブラウザで表示されたコードを確認し、アクセスを許可してください…" : "ブラウザでアカウントを選択してください…");
     await step(1500);
     log(id, "app", "ログイン: arn:aws:sts::123456789012:assumed-role/Developer/taro");
     setRt({ ...idle(id), status: "preparing", message: "踏み台とRDSを検索しています" });
@@ -183,6 +184,8 @@ function prereq(): Prerequisites {
   return { awsCli, sessionManagerPlugin, ok: awsCli.found && sessionManagerPlugin.found };
 }
 
+const methodOf = (v: string): Target["loginMethod"] => (v === "sso" ? "sso" : "login");
+
 // ---- 入力チェック（バックエンドと同じ規則） ----
 function validate(input: TargetInput): string | null {
   const name = input.name.trim();
@@ -217,6 +220,7 @@ function saveTarget(input: TargetInput, insertAfter: string | null) {
     env: input.env,
     app,
     localPort: port,
+    loginMethod: input.loginMethod ?? "login",
   };
   if (input.id) {
     targets = targets.map((t) => (t.id === input.id ? target : t));
@@ -327,11 +331,11 @@ const handlers: Record<string, (a: any) => unknown> = {
   import_preview: ({ path }: { path: string }) => {
     if (path.includes("bad")) throw "JSONの形式が正しくありません（version 2 には対応していません）";
     const rows: ImportRow[] = [
-      { index: 0, name: "Acme Portal", profile: "acme-portal", env: "dev", app: "acme-portal", localPort: 13306, judgement: "overwrite", errors: [], warnings: [] },
-      { index: 1, name: "Acme Portal", profile: "acme-portal", env: "stg", app: "acme-portal", localPort: 13306, judgement: "new", errors: [], warnings: ["ポート 13306 はほかの接続先と重複しています"] },
-      { index: 2, name: "Acme Portal", profile: "acme-portal", env: "prod", app: "acme-portal", localPort: 13308, judgement: "new", errors: [], warnings: [] },
-      { index: 3, name: "Inventory", profile: "inventory", env: "stg", app: "inventory", localPort: null, judgement: "new", errors: [], warnings: [] },
-      { index: 4, name: "[別システム名]", profile: "[profile]", env: "dev", app: "", localPort: 80, judgement: "error", errors: ["アプリ名が空", "ポートは1024〜65535"], warnings: [] },
+      { index: 0, name: "Acme Portal", profile: "acme-portal", env: "dev", app: "acme-portal", localPort: 13306, loginMethod: "login", judgement: "overwrite", errors: [], warnings: [] },
+      { index: 1, name: "Acme Portal", profile: "acme-portal", env: "stg", app: "acme-portal", localPort: 13306, loginMethod: "", judgement: "new", errors: [], warnings: ["ポート 13306 はほかの接続先と重複しています"] },
+      { index: 2, name: "Acme Portal", profile: "acme-portal", env: "prod", app: "acme-portal", localPort: 13308, loginMethod: "", judgement: "new", errors: [], warnings: [] },
+      { index: 3, name: "Inventory", profile: "inventory", env: "stg", app: "inventory", localPort: null, loginMethod: "sso", judgement: "new", errors: [], warnings: [] },
+      { index: 4, name: "[別システム名]", profile: "[profile]", env: "dev", app: "", localPort: 80, loginMethod: "", judgement: "error", errors: ["アプリ名が空", "ポートは1024〜65535"], warnings: [] },
     ];
     // 既存と比較して判定を付け直す
     for (const r of rows) {
@@ -358,7 +362,7 @@ const handlers: Record<string, (a: any) => unknown> = {
           skipped++;
           continue;
         }
-        Object.assign(existing, { name: r.name, localPort: r.localPort ?? 13306 });
+        Object.assign(existing, { name: r.name, localPort: r.localPort ?? 13306, loginMethod: methodOf(r.loginMethod) });
         updated++;
       } else {
         targets.push({
@@ -368,6 +372,7 @@ const handlers: Record<string, (a: any) => unknown> = {
           env: r.env as Target["env"],
           app: r.app,
           localPort: r.localPort ?? 13306,
+          loginMethod: methodOf(r.loginMethod),
         });
         added++;
       }

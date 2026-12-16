@@ -1,6 +1,6 @@
 //! 接続先のインポート・エクスポート（平文JSON）と入力値の検証。
 //!
-//! 形式: `{"version":1,"targets":[{name,profile,env,app,localPort?}]}`
+//! 形式: `{"version":1,"targets":[{name,profile,env,app,localPort?,loginMethod?}]}`
 
 use std::collections::HashMap;
 
@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::model::{
-    Env, ImportJudgement, ImportPreview, ImportRow, Target, TargetInput, MIN_LOCAL_PORT,
+    Env, ImportJudgement, ImportPreview, ImportRow, LoginMethod, Target, TargetInput,
+    MIN_LOCAL_PORT,
 };
 
 pub const IMPORT_VERSION: u64 = 1;
@@ -17,7 +18,7 @@ pub const MAX_IMPORT_TARGETS: usize = 500;
 pub const MAX_NAME_CHARS: usize = 64;
 
 const TOP_FIELDS: &[&str] = &["version", "targets"];
-const TARGET_FIELDS: &[&str] = &["name", "profile", "env", "app", "localPort"];
+const TARGET_FIELDS: &[&str] = &["name", "profile", "env", "app", "localPort", "loginMethod"];
 
 // ---------------------------------------------------------------------------
 // 検証
@@ -141,6 +142,7 @@ fn parse_row(index: usize, v: &Value) -> (ImportRow, Option<TargetInput>) {
             env: String::new(),
             app: String::new(),
             local_port: None,
+            login_method: String::new(),
             judgement: ImportJudgement::Error,
             errors,
             warnings,
@@ -171,6 +173,27 @@ fn parse_row(index: usize, v: &Value) -> (ImportRow, Option<TargetInput>) {
         Some(_) => errors.push("localPort は整数で指定してください".into()),
     }
 
+    // loginMethod: 省略・null は aws login
+    let mut login_disp = String::new();
+    let mut login_method = Some(LoginMethod::default());
+    match obj.get("loginMethod") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(s)) => {
+            login_disp = s.clone();
+            login_method = LoginMethod::parse(s);
+            if login_method.is_none() {
+                errors.push(format!(
+                    "loginMethod は login / sso のいずれかです（\"{s}\"）"
+                ));
+            }
+        }
+        Some(other) => {
+            login_disp = other.to_string();
+            login_method = None;
+            errors.push("loginMethod は文字列で指定してください".into());
+        }
+    }
+
     for key in obj.keys() {
         if !TARGET_FIELDS.contains(&key.as_str()) {
             warnings.push(unknown_field_warning(key));
@@ -178,15 +201,24 @@ fn parse_row(index: usize, v: &Value) -> (ImportRow, Option<TargetInput>) {
     }
 
     let input = if errors.is_empty() {
-        match (name, profile, env_s.as_deref().and_then(Env::parse), app) {
-            (Some(name), Some(profile), Some(env), Some(app)) => Some(TargetInput {
-                id: None,
-                name: name.trim().to_string(),
-                profile,
-                env,
-                app,
-                local_port: port,
-            }),
+        match (
+            name,
+            profile,
+            env_s.as_deref().and_then(Env::parse),
+            app,
+            login_method,
+        ) {
+            (Some(name), Some(profile), Some(env), Some(app), Some(login_method)) => {
+                Some(TargetInput {
+                    id: None,
+                    name: name.trim().to_string(),
+                    profile,
+                    env,
+                    app,
+                    local_port: port,
+                    login_method,
+                })
+            }
             _ => None,
         }
     } else {
@@ -200,6 +232,7 @@ fn parse_row(index: usize, v: &Value) -> (ImportRow, Option<TargetInput>) {
         env: env_disp,
         app: app_disp,
         local_port: port_disp,
+        login_method: login_disp,
         judgement: ImportJudgement::Error, // 呼び出し元で決める
         errors,
         warnings,
@@ -321,6 +354,7 @@ struct ExportTarget<'a> {
     env: Env,
     app: &'a str,
     local_port: u16,
+    login_method: LoginMethod,
 }
 
 #[derive(Serialize)]
@@ -341,6 +375,7 @@ pub fn export_json(targets: &[Target]) -> String {
                 env: t.env,
                 app: &t.app,
                 local_port: t.local_port,
+                login_method: t.login_method,
             })
             .collect(),
     };
@@ -363,6 +398,7 @@ mod tests {
             env,
             app: app.into(),
             local_port: port,
+            login_method: LoginMethod::Login,
         }
     }
 
@@ -497,16 +533,17 @@ mod tests {
 
     #[test]
     fn export_has_no_id_and_roundtrips() {
-        let ts = vec![
-            target("id-1", "A", "p1", Env::Dev, "a1", 13306),
-            target("id-2", "B", "p2", Env::Prod, "a2", 20000),
-        ];
+        let mut sso = target("id-2", "B", "p2", Env::Prod, "a2", 20000);
+        sso.login_method = LoginMethod::Sso;
+        let ts = vec![target("id-1", "A", "p1", Env::Dev, "a1", 13306), sso];
         let s = export_json(&ts);
         assert!(!s.contains("id-1") && !s.contains("\"id\""));
         let v: Value = serde_json::from_str(&s).unwrap();
         assert_eq!(v["version"], 1);
         assert_eq!(v["targets"][1]["localPort"], 20000);
         assert_eq!(v["targets"][1]["env"], "prod");
+        assert_eq!(v["targets"][0]["loginMethod"], "login");
+        assert_eq!(v["targets"][1]["loginMethod"], "sso");
 
         let (p, inputs) = parse_import(s.as_bytes(), "e.json", &[]).unwrap();
         assert!(p.warnings.is_empty());
@@ -518,5 +555,47 @@ mod tests {
         assert_eq!(back[1].name, "B");
         assert_eq!(back[1].env, Env::Prod);
         assert_eq!(back[1].local_port, Some(20000));
+        assert_eq!(back[0].login_method, LoginMethod::Login);
+        assert_eq!(back[1].login_method, LoginMethod::Sso);
+    }
+
+    #[test]
+    fn login_method_field() {
+        let json = r#"{
+            "version": 1,
+            "targets": [
+                {"name": "A", "profile": "p", "env": "dev", "app": "a"},
+                {"name": "B", "profile": "p", "env": "stg", "app": "a", "loginMethod": "sso"},
+                {"name": "C", "profile": "p", "env": "prod", "app": "a", "loginMethod": null},
+                {"name": "D", "profile": "q", "env": "dev", "app": "a", "loginMethod": "SSO"},
+                {"name": "E", "profile": "r", "env": "dev", "app": "a", "loginMethod": 1}
+            ]
+        }"#;
+        let (p, inputs) = parse_import(json.as_bytes(), "t.json", &[]).unwrap();
+        let methods: Vec<_> = inputs
+            .iter()
+            .map(|i| i.as_ref().map(|i| i.login_method))
+            .collect();
+        assert_eq!(
+            methods,
+            vec![
+                Some(LoginMethod::Login),
+                Some(LoginMethod::Sso),
+                Some(LoginMethod::Login),
+                None,
+                None
+            ]
+        );
+        assert_eq!(p.rows[0].login_method, "");
+        assert_eq!(p.rows[1].login_method, "sso");
+        assert!(p.rows.iter().all(|r| r.warnings.is_empty()));
+        assert_eq!(p.rows[3].judgement, J::Error);
+        assert!(
+            p.rows[3].errors[0].contains("login / sso"),
+            "{:?}",
+            p.rows[3].errors
+        );
+        assert_eq!(p.rows[4].judgement, J::Error);
+        assert_eq!(p.rows[4].errors.len(), 1, "{:?}", p.rows[4].errors);
     }
 }

@@ -155,6 +155,7 @@ function settingsCard(t: Target, rt: TargetRuntime): HTMLElement {
       "div",
       { class: "kv-grid" },
       kv("プロファイル", t.profile),
+      kv("ログイン方式", t.loginMethod === "sso" ? "aws sso login" : "aws login"),
       kv("環境", t.env),
       kv("アプリ名", t.app),
       kv("ローカルポート", String(t.localPort)),

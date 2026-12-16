@@ -6,6 +6,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type Env = "dev" | "stg" | "prod";
 
+/** ログイン方式。有効な認証がないとき login → `aws login`、sso → `aws sso login` を実行する */
+export type LoginMethod = "login" | "sso";
+
 export interface Target {
   id: string;
   name: string;
@@ -13,6 +16,7 @@ export interface Target {
   env: Env;
   app: string;
   localPort: number;
+  loginMethod: LoginMethod;
 }
 
 export interface TargetInput {
@@ -22,6 +26,8 @@ export interface TargetInput {
   env: Env;
   app: string;
   localPort?: number | null;
+  /** 省略時は login */
+  loginMethod?: LoginMethod;
 }
 
 export type MoveDirection = "up" | "down";
@@ -91,6 +97,8 @@ export interface ImportRow {
   env: string;
   app: string;
   localPort: number | null;
+  /** ファイルに書かれた値（省略時は空文字 = login） */
+  loginMethod: string;
   judgement: ImportJudgement;
   errors: string[];
   warnings: string[];

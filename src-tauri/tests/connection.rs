@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use db_tunnel_lib::aws::{self, ToolPaths};
 use db_tunnel_lib::connection::{ConnectionManager, EventSink};
-use db_tunnel_lib::model::{Env, LogLine, Status, Target, TargetRuntime};
+use db_tunnel_lib::model::{Env, LogLine, LoginMethod, Status, Target, TargetRuntime};
 
 const SECRET: &str = "s3cret!";
 
@@ -102,6 +102,7 @@ fn target(id: &str, name: &str, port: u16) -> Target {
         env: Env::Dev,
         app: "acme".to_string(),
         local_port: port,
+        login_method: LoginMethod::Login,
     }
 }
 
@@ -280,6 +281,40 @@ async fn login_when_not_authenticated() {
     assert!(text.contains("プロファイル test で aws login を実行します"));
     assert!(text.contains("ログイン: arn:aws:sts::123456789012:assumed-role/Dev/test"));
     m.disconnect_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sso_login_when_not_authenticated() {
+    let sc = Scenario::new("STS=login\nSSO=ok\n");
+    let (m, sink) = sc.manager();
+    let mut t = target("t3", "Sso", 40105);
+    t.login_method = LoginMethod::Sso;
+    m.connect(t).await.unwrap();
+    wait_status(&m, "t3", Status::Connected).await;
+    let st = sink.statuses_of("t3");
+    assert!(st.contains(&Status::LoggingIn), "{st:?}");
+    let calls = sc.calls();
+    assert!(calls
+        .iter()
+        .any(|c| c == "sso login --profile test --region ap-northeast-1"));
+    assert!(!calls.iter().any(|c| c.starts_with("login")), "{calls:?}");
+    let text = sink.all_log_text();
+    assert!(text.contains("プロファイル test で aws sso login を実行します"));
+    // 認証コードの案内（aws sso login の出力）はログに出す
+    assert!(text.contains("user_code=ABCD-EFGH"));
+    m.disconnect_all().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sso_login_without_sso_config() {
+    let sc = Scenario::new("STS=login\nSSO=noconfig\n");
+    let (m, _sink) = sc.manager();
+    let mut t = target("t4", "NoSso", 40106);
+    t.login_method = LoginMethod::Sso;
+    m.connect(t).await.unwrap();
+    let rt = wait_status(&m, "t4", Status::Error).await;
+    let msg = rt.message.unwrap_or_default();
+    assert!(msg.contains("SSOの設定がありません"), "{msg}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
