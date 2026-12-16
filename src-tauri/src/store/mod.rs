@@ -254,6 +254,7 @@ impl Store {
             env: input.env,
             app: input.app,
             local_port: input.local_port.unwrap_or(DEFAULT_LOCAL_PORT),
+            login_method: input.login_method,
         };
 
         let others = || self.data.targets.iter().filter(|t| t.id != id);
@@ -356,6 +357,7 @@ impl Store {
                 (Some(t), ImportMode::Overwrite) => {
                     t.name = input.name.trim().to_string();
                     t.local_port = port;
+                    t.login_method = input.login_method;
                     result.updated += 1;
                 }
                 (Some(_), ImportMode::NewOnly) => result.skipped += 1,
@@ -367,6 +369,7 @@ impl Store {
                         env: input.env,
                         app: input.app.clone(),
                         local_port: port,
+                        login_method: input.login_method,
                     });
                     result.added += 1;
                 }

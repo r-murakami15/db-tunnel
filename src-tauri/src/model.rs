@@ -35,6 +35,50 @@ impl Env {
     }
 }
 
+/// ログイン方式。有効な認証がないときに実行するコマンドを選ぶ
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LoginMethod {
+    /// `aws login`（コンソールの認証情報でブラウザログイン）
+    #[default]
+    Login,
+    /// `aws sso login`（IAM Identity Center）
+    Sso,
+}
+
+impl LoginMethod {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            LoginMethod::Login => "login",
+            LoginMethod::Sso => "sso",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<LoginMethod> {
+        match s {
+            "login" => Some(LoginMethod::Login),
+            "sso" => Some(LoginMethod::Sso),
+            _ => None,
+        }
+    }
+
+    /// AWS CLI のサブコマンド（`--profile` などは AwsCli が付ける）
+    pub fn cli_args(&self) -> &'static [&'static str] {
+        match self {
+            LoginMethod::Login => &["login"],
+            LoginMethod::Sso => &["sso", "login"],
+        }
+    }
+
+    /// ログに出すコマンド名
+    pub fn command_label(&self) -> &'static str {
+        match self {
+            LoginMethod::Login => "aws login",
+            LoginMethod::Sso => "aws sso login",
+        }
+    }
+}
+
 /// 登録済みの接続先
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +89,9 @@ pub struct Target {
     pub env: Env,
     pub app: String,
     pub local_port: u16,
+    /// 旧版の設定ファイルには無いので、無ければ `aws login`
+    #[serde(default)]
+    pub login_method: LoginMethod,
 }
 
 impl Target {
@@ -66,6 +113,8 @@ pub struct TargetInput {
     pub app: String,
     #[serde(default)]
     pub local_port: Option<u16>,
+    #[serde(default)]
+    pub login_method: LoginMethod,
 }
 
 /// 並べ替えの方向
@@ -90,7 +139,7 @@ pub struct SaveResult {
 pub enum Status {
     /// 未接続
     Idle,
-    /// ログイン待ち（aws login 実行中）
+    /// ログイン待ち（aws login / aws sso login 実行中）
     LoggingIn,
     /// 準備中（検索・シークレット取得・転送開始待ち）
     Preparing,
@@ -223,6 +272,8 @@ pub struct ImportRow {
     pub env: String,
     pub app: String,
     pub local_port: Option<i64>,
+    /// ファイルに書かれた値（省略時は空文字）
+    pub login_method: String,
     pub judgement: ImportJudgement,
     pub errors: Vec<String>,
     pub warnings: Vec<String>,

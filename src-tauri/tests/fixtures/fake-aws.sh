@@ -4,12 +4,13 @@
 # 動作は同じディレクトリの scenario.env（シェル変数）で切り替える:
 #   STS=ok|login|fail      get-caller-identity（login: logged-in ファイルがあれば成功）
 #   LOGIN=ok|fail|slow     aws login（slow: 1秒待ってから成功）
+#   SSO=ok|fail|noconfig   aws sso login（noconfig: プロファイルにSSOの設定が無い）
 #   BASTIONS=0|1|2|denied  ec2 describe-instances の件数
 #   RDS=ok|none|nosecret   rds describe-db-instances
 #   SECRET=ok|bad|denied   secretsmanager get-secret-value
 #   SSM=ok|exit|timeout|denied  start-session（ok: 接続して待ち続ける）
 DIR=$(cd "$(dirname "$0")" && pwd)
-STS=ok LOGIN=ok BASTIONS=1 RDS=ok SECRET=ok SSM=ok
+STS=ok LOGIN=ok SSO=ok BASTIONS=1 RDS=ok SECRET=ok SSM=ok
 [ -f "$DIR/scenario.env" ] && . "$DIR/scenario.env"
 echo "$*" >> "$DIR/calls.log"
 
@@ -37,6 +38,20 @@ case "$1 $2" in
       ok) touch "$DIR/logged-in"; echo "Successfully logged in."; exit 0 ;;
       slow) sleep 1; touch "$DIR/logged-in"; echo "Successfully logged in."; exit 0 ;;
       *) echo "Login failed" >&2; exit 1 ;;
+    esac
+    ;;
+  "sso login")
+    echo "Attempting to automatically open the SSO authorization page in your default browser."
+    echo "https://oidc.ap-northeast-1.amazonaws.com/authorize?user_code=ABCD-EFGH"
+    case "$SSO" in
+      ok) touch "$DIR/logged-in"; echo "Successfully logged into Start URL: https://example.awsapps.com/start"; exit 0 ;;
+      noconfig)
+        echo "" >&2
+        echo "Missing the following required SSO configuration values: sso_start_url, sso_region. To make sure this profile is properly configured to use SSO, please run the following command:" >&2
+        echo "" >&2
+        echo "	aws configure sso" >&2
+        exit 253 ;;
+      *) echo "Error when retrieving token from sso" >&2; exit 1 ;;
     esac
     ;;
   "ec2 describe-instances")

@@ -14,7 +14,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::aws::{self, AwsCli, ToolPaths};
 use crate::logbuf::{self, LogBuffer};
-use crate::model::{LogLine, LogSource, LogStream, Status, Target, TargetRuntime};
+use crate::model::{LogLine, LogSource, LogStream, LoginMethod, Status, Target, TargetRuntime};
 use crate::process::{self, OutputLine};
 
 /// 画面への通知先（Tauri のイベント送信などを差し込む）
@@ -25,9 +25,9 @@ pub trait EventSink: Send + Sync + 'static {
     fn log(&self, line: &LogLine);
 }
 
-/// `start-session` と `aws login` 以外の AWS CLI 呼び出しのタイムアウト
+/// `start-session` と `aws login` / `aws sso login` 以外の AWS CLI 呼び出しのタイムアウト
 pub const CLI_TIMEOUT: Duration = Duration::from_secs(60);
-/// `aws login` のタイムアウト（ブラウザでの操作待ち）
+/// `aws login` / `aws sso login` のタイムアウト（ブラウザでの操作待ち）
 pub const LOGIN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 /// `start-session` を起動してから "Port N opened" が出るまでの上限
 pub const PORT_OPEN_TIMEOUT: Duration = Duration::from_secs(60);
@@ -688,10 +688,15 @@ impl Run {
             return Ok(arn);
         }
 
-        self.app(&format!("プロファイル {profile} で aws login を実行します"));
-        self.app("ブラウザでアカウントを選択してください…");
+        let method = self.target.login_method;
+        let command = method.command_label();
+        self.app(&format!("プロファイル {profile} で {command} を実行します"));
+        self.app(match method {
+            LoginMethod::Login => "ブラウザでアカウントを選択してください…",
+            LoginMethod::Sso => "ブラウザで表示されたコードを確認し、アクセスを許可してください…",
+        });
         let out = match self
-            .run_cli(&["login"], LOGIN_TIMEOUT, OutMode::CollectAndLog)
+            .run_cli(method.cli_args(), LOGIN_TIMEOUT, OutMode::CollectAndLog)
             .await
         {
             Ok(out) => out,
@@ -705,9 +710,14 @@ impl Run {
         };
         if !out.success {
             self.app(&format!(
-                "aws login が終了しました（終了コード {}）",
+                "{command} が終了しました（終了コード {}）",
                 out.exit
             ));
+            if method == LoginMethod::Sso && aws::is_missing_sso_config(&out.stderr) {
+                return Err(StepError::Fail(format!(
+                    "プロファイル {profile} にSSOの設定がありません。ログイン方式か ~/.aws/config を確認してください"
+                )));
+            }
             return Err(StepError::Fail(
                 "ログインできませんでした。もう一度接続してください".to_string(),
             ));

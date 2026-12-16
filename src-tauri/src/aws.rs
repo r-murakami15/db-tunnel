@@ -513,6 +513,12 @@ pub fn access_denied_code(stderr: &str) -> Option<String> {
     None
 }
 
+/// `aws sso login` の失敗が、プロファイルにSSOの設定が無いことによるものか
+/// （"Missing the following required SSO configuration values: ..." など）
+pub fn is_missing_sso_config(stderr: &str) -> bool {
+    stderr.contains("required SSO configuration") || stderr.contains("aws configure sso")
+}
+
 /// start-session の出力行が "Port <N> opened" を含むか
 pub fn is_port_opened(line: &str, port: u16) -> bool {
     line.contains(&format!("Port {port} opened"))
@@ -544,6 +550,17 @@ mod tests {
             Some("1.2.650.0".to_string())
         );
         assert_eq!(parse_plugin_version("error\n"), None);
+    }
+
+    #[test]
+    fn missing_sso_config() {
+        assert!(is_missing_sso_config(
+            "Missing the following required SSO configuration values: sso_start_url, sso_region. \
+             To make sure this profile is properly configured to use SSO, please run the following command:\n\n\taws configure sso"
+        ));
+        assert!(!is_missing_sso_config(
+            "Error when retrieving token from sso: Token has expired"
+        ));
     }
 
     #[test]

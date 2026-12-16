@@ -15,12 +15,19 @@ const SAMPLE_JSON = `{
       "profile": "acme-portal",
       "env": "dev",
       "app": "acme-portal",
-      "localPort": 13306
+      "localPort": 13306,
+      "loginMethod": "sso"
     }
   ]
 }`;
 
 let seq = 0;
+
+/** プレビューのログイン方式の表示（省略時は aws login） */
+function loginMethodLabel(v: string): string {
+  if (v === "") return "login（省略）";
+  return v;
+}
 let opening = false;
 
 /** ファイル選択ダイアログで JSON を選ぶ。キャンセル時は null */
@@ -86,7 +93,11 @@ function openImportDialog(initial: ImportPreview): void {
     { class: "format-details" },
     h("summary", null, "JSONの形式"),
     h("pre", { class: "mono code-dark" }, SAMPLE_JSON),
-    h("span", { class: "label" }, "localPort は省略可（省略時は13306）。パスワード等の秘密情報は含めません。"),
+    h(
+      "span",
+      { class: "label" },
+      "localPort は省略可（省略時は13306）。loginMethod は login（aws login）または sso（aws sso login）で、省略時は login。パスワード等の秘密情報は含めません。",
+    ),
   );
 
   const dialog = h(
@@ -181,6 +192,7 @@ function openImportDialog(initial: ImportPreview): void {
           h("td", null, cb),
           h("td", null, r.name || "—"),
           h("td", { class: "mono" }, r.profile || "—"),
+          h("td", { class: "mono" }, loginMethodLabel(r.loginMethod)),
           h("td", null, envBadge(r.env)),
           h("td", { class: "mono" }, r.app || "—"),
           h("td", { class: "mono" }, r.localPort === null ? "13306（省略）" : String(r.localPort)),
@@ -201,7 +213,7 @@ function openImportDialog(initial: ImportPreview): void {
               h(
                 "tr",
                 null,
-                ["取込", "表示名", "プロファイル", "環境", "アプリ名", "ポート", "判定"].map((c) => h("th", { scope: "col" }, c)),
+                ["取込", "表示名", "プロファイル", "ログイン", "環境", "アプリ名", "ポート", "判定"].map((c) => h("th", { scope: "col" }, c)),
               ),
             ),
             h("tbody", null, rows),

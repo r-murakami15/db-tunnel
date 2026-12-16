@@ -1184,6 +1184,15 @@ input[type="radio"] {
 .seg-prod.seg-on {
   background: var(--danger);
 }
+.segmented-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.seg-method {
+  font-family: var(--mono);
+}
+.seg-method.seg-on {
+  background: var(--primary);
+}
 .seg:has(input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -4px;
