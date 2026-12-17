@@ -1,6 +1,6 @@
 [package]
 name = "db-tunnel"
-version = "0.0.2"
+version = "0.0.3"
 description = "SSMポートフォワーディングでRDSへ接続するデスクトップアプリ"
 edition = "2021"
 rust-version = "1.80"
