@@ -61,10 +61,14 @@ flowchart LR
 | コマンド | `set_tool_paths` | aws / session-manager-plugin のパスを指定する |
 | コマンド | `get_settings` / `set_last_selected(id)` | アプリ設定の取得、最後に選んだ接続先の保存 |
 | コマンド | `get_config_info` / `open_config_dir` | 設定ファイルの暗号化状態と保存場所、保存先フォルダを開く |
+| コマンド | `get_app_version` | 今のアプリのバージョン |
+| コマンド | `check_update` | 新しい版の確認（あれば版と公開日を返す）。自動更新が無効なビルドや通信できないときはエラー |
+| コマンド | `install_update` | 新しい版をダウンロードし、接続をすべて停止してからインストールして再起動する |
 | コマンド | `quit_app` | 接続中のセッションをすべて終了してアプリを閉じる |
 | イベント | `target-status` | 接続先ID、状態、メッセージ |
 | イベント | `log-line` | 接続先ID、時刻、出どころ（app / ssm）、stdout / stderr、本文 |
 | イベント | `quit-requested` | 接続中の件数。画面で確認後に `quit_app` を呼ぶ |
+| イベント | `update-progress` | 更新の段階（ダウンロード中 / インストール中）、ダウンロード済みと全体のバイト数 |
 
 ## 6.2 接続の状態
 

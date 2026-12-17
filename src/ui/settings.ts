@@ -6,6 +6,7 @@ import { errMsg, h, icon, replaceChildren } from "./dom";
 import { INSTALL_URL, focusSettingsButton, installLink } from "./header";
 import { emit, on, setPrereq, showView, store } from "./store";
 import { toast } from "./toast";
+import { checkForUpdate, openReleaseNotes, openUpdateDialog } from "./update";
 
 // ---------------- エクスポート ----------------
 
@@ -174,6 +175,60 @@ const toolsCard = h(
   ),
 );
 
+// ---------------- アップデート ----------------
+
+let appVersion: string | null = null;
+const versionEl = h("span", { class: "mono" }, "—");
+const updateStatus = h("div", { class: "update-status", "aria-live": "polite" });
+const checkUpdateBtn = h("button", { type: "button", class: "btn" }, icon("retry"), "更新を確認");
+const lastCheck: { error: string | null; checked: boolean } = { error: null, checked: false };
+
+function renderUpdate(): void {
+  versionEl.textContent = appVersion ? `v${appVersion}` : "—";
+  const u = store.update;
+  if (u) {
+    const openBtn = h("button", { type: "button", class: "btn btn-primary" }, icon("download"), `v${u.version} に更新…`);
+    openBtn.addEventListener("click", () => openUpdateDialog(u));
+    const notes = h("button", { type: "button", class: "link-btn" }, "リリースノート", icon("external", 12));
+    notes.addEventListener("click", () => openReleaseNotes(u.version));
+    replaceChildren(
+      updateStatus,
+      h("span", { class: "ok-text" }, `新しいバージョン v${u.version} があります`),
+      h("div", { class: "update-actions" }, openBtn, notes),
+    );
+  } else if (lastCheck.error) {
+    replaceChildren(updateStatus, h("span", { class: "small bad-text" }, lastCheck.error));
+  } else if (lastCheck.checked) {
+    replaceChildren(updateStatus, h("span", { class: "ok-text" }, "最新のバージョンです ✓"));
+  } else {
+    replaceChildren(updateStatus);
+  }
+}
+
+checkUpdateBtn.addEventListener("click", async () => {
+  checkUpdateBtn.disabled = true;
+  replaceChildren(updateStatus, h("span", { class: "label" }, "確認しています…"));
+  try {
+    await checkForUpdate();
+    lastCheck.error = null;
+  } catch (e) {
+    lastCheck.error = errMsg(e);
+  } finally {
+    lastCheck.checked = true;
+    checkUpdateBtn.disabled = false;
+    renderUpdate();
+  }
+});
+
+const updateCard = h(
+  "section",
+  { class: "card card-lg" },
+  h("div", { class: "card-head" }, h("h2", null, "アップデート"), checkUpdateBtn),
+  h("div", { class: "kv-grid kv-grid-narrow" }, h("span", { class: "label" }, "バージョン"), versionEl),
+  updateStatus,
+  h("span", { class: "label" }, "起動時に新しいバージョンを確認し、見つかれば画面上部に「更新」ボタンを表示します"),
+);
+
 // ---------------- 画面全体 ----------------
 
 const backBtn = h("button", { type: "button", class: "back-link" }, icon("back"), "接続一覧へ戻る");
@@ -193,7 +248,7 @@ export const settingsEl = h(
       "div",
       { class: "settings-grid" },
       h("div", { class: "settings-col" }, exportCard, configCard),
-      toolsCard,
+      h("div", { class: "settings-col" }, toolsCard, updateCard),
     ),
   ),
 );
@@ -218,6 +273,14 @@ async function refresh(): Promise<void> {
 export function initSettings(): void {
   on("prereq", renderTools);
   on("config", renderConfig);
+  on("update", renderUpdate);
+  api
+    .getAppVersion()
+    .then((v) => {
+      appVersion = v;
+      renderUpdate();
+    })
+    .catch((e) => console.warn("get_app_version", e));
   on("view", () => {
     if (store.view === "settings") {
       void refresh();
@@ -230,4 +293,5 @@ export function initSettings(): void {
   }
   renderConfig();
   renderTools();
+  renderUpdate();
 }

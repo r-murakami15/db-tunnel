@@ -386,6 +386,27 @@ const handlers: Record<string, (a: any) => unknown> = {
   },
   quit_app: () => console.info("[mock] quit_app"),
 
+  // ---- 自動更新（?update で新しい版がある状態、?updateFail で確認・更新の失敗） ----
+  get_app_version: () => "0.0.2",
+  check_update: async () => {
+    await sleep(600);
+    if (params.has("updateFail")) throw "更新を確認できませんでした。ネットワークを確認してください（mock）";
+    return params.has("update") ? { version: "0.0.3", currentVersion: "0.0.2", date: "2026-12-20T09:00:00Z" } : null;
+  },
+  install_update: async () => {
+    const total = 5_800_000;
+    for (let downloaded = 0; downloaded < total; downloaded += 400_000) {
+      void emit("update-progress", { phase: "downloading", downloaded, total });
+      await sleep(120);
+      if (params.has("updateFail") && downloaded > total / 2) throw "更新ファイルをダウンロードできませんでした（mock）";
+    }
+    void emit("update-progress", { phase: "downloading", downloaded: total, total });
+    void emit("update-progress", { phase: "installing", downloaded: total, total });
+    for (const r of runtimes.values()) if (r.status !== "idle") setRt(idle(r.id));
+    await sleep(1500);
+    location.reload();
+  },
+
   // ---- プラグイン ----
   "plugin:dialog|open": () =>
     // 実行中に URL を書き換えても切り替わるよう毎回読む

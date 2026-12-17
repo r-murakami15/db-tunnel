@@ -304,3 +304,36 @@ pub struct ImportResult {
     pub updated: usize,
     pub skipped: usize,
 }
+
+/// 新しい版の情報（check_update の結果）
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    /// 新しい版のバージョン（例: "0.0.3"）
+    pub version: String,
+    /// 今動いている版のバージョン
+    pub current_version: String,
+    /// 公開日時（RFC 3339）。latest.json に無ければ None
+    pub date: Option<String>,
+}
+
+/// 更新の進み具合
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdatePhase {
+    /// ダウンロード中
+    Downloading,
+    /// 接続を止めてインストール中（この後アプリが再起動する）
+    Installing,
+}
+
+/// `update-progress` イベントの本文
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgress {
+    pub phase: UpdatePhase,
+    /// ダウンロード済みのバイト数
+    pub downloaded: u64,
+    /// 全体のバイト数（サーバーが返さなければ None）
+    pub total: Option<u64>,
+}

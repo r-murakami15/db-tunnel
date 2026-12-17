@@ -14,6 +14,7 @@ use crate::aws::{self, ToolPaths};
 use crate::connection::{ConnectionManager, EventSink};
 use crate::model::*;
 use crate::store::Store;
+use crate::update::{self, UpdateState};
 
 /// パスワードをコピーしてからクリップボードを消すまでの時間
 const CLIPBOARD_CLEAR_AFTER: Duration = Duration::from_secs(30);
@@ -21,6 +22,7 @@ const CLIPBOARD_CLEAR_AFTER: Duration = Duration::from_secs(30);
 pub struct AppState {
     pub store: Mutex<Store>,
     pub conn: ConnectionManager,
+    pub update: UpdateState,
 }
 
 impl AppState {
@@ -308,6 +310,28 @@ pub fn import_apply(
 #[tauri::command]
 pub fn export_targets(state: State<'_, Arc<AppState>>, path: String) -> CmdResult<usize> {
     state.store().export(Path::new(&path)).map_err(err)
+}
+
+// ---- 自動更新 ----
+
+#[tauri::command]
+pub fn get_app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+/// 新しい版があればその情報、なければ null
+#[tauri::command]
+pub async fn check_update(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> CmdResult<Option<UpdateInfo>> {
+    update::check(&app, &state.update).await
+}
+
+/// ダウンロード → 接続をすべて停止 → インストール → 再起動。成功すると戻らない
+#[tauri::command]
+pub async fn install_update(app: AppHandle, state: State<'_, Arc<AppState>>) -> CmdResult<()> {
+    update::install(&app, &state.update, &state.conn).await
 }
 
 // ---- 終了 ----

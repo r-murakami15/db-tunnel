@@ -35,6 +35,7 @@ docker compose run --rm dev bash -c 'npm install && npm run typecheck'
 docker compose run --rm dev bash -c 'cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test'
 
 # 画面だけをブラウザで確認（Rustなし。モックのバックエンドで動く）
+# URLに ?update を付けると新しい版がある状態、?update&updateFail で更新の失敗を再現できる
 docker compose run --rm -p 1420:1420 dev bash -c 'npm install && npx vite --host 0.0.0.0'
 # → http://localhost:1420
 ```
@@ -64,6 +65,8 @@ scripts/build-mac.sh --universal --dmg   # Apple Silicon + Intel
 open "dist-mac/DB Tunnel.app"
 ```
 
+ローカルでビルドしたアプリも、`tauri.conf.json` に更新用の公開鍵があれば自動更新が有効になり、GitHub Releases に新しい版があれば更新を案内する（署名した更新ファイルを作るのはリリースのワークフローだけ）。
+
 ローカルでビルドしたアプリは隔離属性（quarantine）が付かないため、「開けません」のダイアログは出ない。初回起動時に「キーチェーンへのアクセスを許可しますか」と出たら「常に許可」を押す（[03-security.md](03-security.md) 4.4）。
 
 ## ディレクトリ構成
@@ -84,6 +87,7 @@ open "dist-mac/DB Tunnel.app"
 │   ├── src/aws.rs                      AWS CLIの呼び出し・前提ツール確認
 │   ├── src/process.rs                  子プロセスの起動・終了（OS別）
 │   ├── src/logbuf.rs                   ログ保持とマスク
+│   ├── src/update.rs                   自動更新（確認・ダウンロード・インストール）
 │   └── tests/                          結合テスト（ダミーの aws スクリプトを使う）
 └── docs/                               設計書
 ```
