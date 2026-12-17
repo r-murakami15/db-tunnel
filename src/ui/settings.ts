@@ -5,6 +5,7 @@ import { api, type ToolStatus } from "../api";
 import { errMsg, h, icon, replaceChildren } from "./dom";
 import { INSTALL_URL, focusSettingsButton, installLink } from "./header";
 import { emit, on, setPrereq, showView, store } from "./store";
+import { dragRegion } from "./titlebar";
 import { toast } from "./toast";
 import { checkForUpdate, openReleaseNotes, openUpdateDialog } from "./update";
 
@@ -240,7 +241,7 @@ backBtn.addEventListener("click", () => {
 export const settingsEl = h(
   "div",
   { class: "settings-screen" },
-  h("header", { class: "app-header" }, backBtn, h("h1", { class: "settings-title" }, "設定")),
+  dragRegion(h("header", { class: "app-header" }, backBtn, h("h1", { class: "settings-title" }, "設定"))),
   h(
     "div",
     { class: "settings-scroll" },
