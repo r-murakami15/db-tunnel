@@ -15,6 +15,7 @@ GitHub Actionsでタグを打つとWindows版とMac版をビルドし、イン�
 
 - トリガー: `v*` 形式のタグ（例: `v1.0.0`）。バージョンは `tauri.conf.json` と `Cargo.toml` で揃える。
 - ジョブ: `windows-latest` と `macos-latest` のマトリクスで `tauri-apps/tauri-action` を実行する。Macは `--target universal-apple-darwin` でビルドする。
+- Mac向けのウィンドウ設定は `src-tauri/tauri.macos.conf.json` で上書きする（タイトルバーを透明にするため）。設定のマージでは `windows` 配列がまるごと置き換わるので、ウィンドウのサイズなどを変えるときは `tauri.conf.json` と両方を直す。ビルド時のターゲットで選ばれるので、`scripts/build-mac.sh` のクロスビルドでも反映される。
 - プルリクエストでは `cargo fmt --check`、`cargo clippy`、`cargo test`、フロントエンドの型チェックを実行する。
 
 ## 8.3 アップデート

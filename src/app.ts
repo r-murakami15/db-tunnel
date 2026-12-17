@@ -10,6 +10,7 @@ import { initSettings, settingsEl } from "./ui/settings";
 import { initSidebar, sidebarEl } from "./ui/sidebar";
 import { emit, on, select, setPrereq, setRuntime, setTargets, store } from "./ui/store";
 import { forgetLogs, initTerminal } from "./ui/terminal";
+import { initTitlebar } from "./ui/titlebar";
 import { toast } from "./ui/toast";
 
 const bannerEl = h("div", { class: "banner-area" });
@@ -44,6 +45,7 @@ export async function start(root: HTMLElement): Promise<void> {
   settingsEl.hidden = true;
   root.append(mainScreen, settingsEl);
   suppressNativeContextMenu();
+  initTitlebar();
 
   on("view", () => {
     mainScreen.hidden = store.view !== "main";

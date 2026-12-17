@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ToolStatus } from "../api";
 import { errMsg, h, icon, replaceChildren } from "./dom";
 import { on, showView, store } from "./store";
+import { dragRegion } from "./titlebar";
 import { toast } from "./toast";
 
 export const INSTALL_URL = {
@@ -58,16 +59,18 @@ function render(): void {
 const settingsBtn = h("button", { type: "button", class: "btn" }, icon("gear"), "設定");
 settingsBtn.addEventListener("click", () => showView("settings"));
 
-export const headerEl = h(
-  "header",
-  { class: "app-header" },
+export const headerEl = dragRegion(
   h(
-    "div",
-    { class: "brand" },
-    h("span", { class: "brand-name" }, "DB Tunnel"),
+    "header",
+    { class: "app-header" },
+    h(
+      "div",
+      { class: "brand" },
+      h("span", { class: "brand-name" }, "DB Tunnel"),
+    ),
+    pillsEl,
+    settingsBtn,
   ),
-  pillsEl,
-  settingsBtn,
 );
 
 export function initHeader(): void {

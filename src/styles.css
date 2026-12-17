@@ -367,6 +367,18 @@ input[type="radio"] {
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
+/* Mac: タイトルバーを透明にしてヘッダーと一体化（src/ui/titlebar.ts）。
+   信号機ボタン（tauri.macos.conf.json の trafficLightPosition）の分だけ左を空け、
+   ボタンがヘッダーの縦中央に来るよう高さを固定する */
+.mac-titlebar .app-header {
+  min-height: 60px;
+  padding-left: 92px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mac-titlebar.mac-fullscreen .app-header {
+  padding-left: 20px;
+}
 .brand {
   display: flex;
   align-items: center;
