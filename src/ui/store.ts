@@ -8,9 +8,10 @@ import {
   type Status,
   type Target,
   type TargetRuntime,
+  type UpdateInfo,
 } from "../api";
 
-export type Topic = "targets" | "runtime" | "selection" | "prereq" | "view" | "config";
+export type Topic = "targets" | "runtime" | "selection" | "prereq" | "view" | "config" | "update";
 
 export const store = {
   targets: [] as Target[],
@@ -21,6 +22,8 @@ export const store = {
   configInfo: null as ConfigInfo | null,
   settings: null as AppSettings | null,
   view: "main" as "main" | "settings",
+  /** 見つかった新しい版（なければ null） */
+  update: null as UpdateInfo | null,
   /** 接続コマンドを送って応答待ちの接続先 */
   connecting: new Set<string>(),
 };

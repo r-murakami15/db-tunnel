@@ -11,6 +11,7 @@ import { initSidebar, sidebarEl } from "./ui/sidebar";
 import { emit, on, select, setPrereq, setRuntime, setTargets, store } from "./ui/store";
 import { forgetLogs, initTerminal } from "./ui/terminal";
 import { toast } from "./ui/toast";
+import { initUpdate } from "./ui/update";
 
 const bannerEl = h("div", { class: "banner-area" });
 
@@ -70,6 +71,7 @@ export async function start(root: HTMLElement): Promise<void> {
   initSidebar();
   initDetail();
   initSettings();
+  initUpdate();
 
   // 前提ツールのチェックは時間がかかることがあるので待たない
   api

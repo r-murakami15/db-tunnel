@@ -8,3 +8,6 @@ src-tauri/gen/schemas/
 .DS_Store
 *.log
 .intentionally-empty-file.o
+
+# 自動更新の署名鍵（コミットしない。docs/07-build-and-release.md 8.3）
+/.signing/

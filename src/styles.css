@@ -1554,3 +1554,48 @@ input[type="radio"] {
     overflow: visible;
   }
 }
+
+/* ---- 自動更新 ---- */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-update {
+  color: var(--primary);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+.btn-update:hover:not(:disabled) {
+  background: #eef2ff;
+}
+.modal-update {
+  width: min(520px, calc(100vw - 32px));
+}
+.modal-update .strong {
+  font-weight: 700;
+}
+.update-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.update-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
+}
+.update-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.update-status:empty {
+  display: none;
+}
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

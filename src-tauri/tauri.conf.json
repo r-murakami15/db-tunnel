@@ -39,6 +39,14 @@
     "windows": {
       "nsis": { "installMode": "currentUser" }
     },
-    "macOS": { "minimumSystemVersion": "13.0" }
+    "macOS": { "minimumSystemVersion": "13.0" },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/r-murakami15/db-tunnel/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

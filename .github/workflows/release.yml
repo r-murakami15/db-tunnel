@@ -31,12 +31,16 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       # コード署名はしない（docs/07-build-and-release.md）。
-      # アップデーター用の署名鍵（TAURI_SIGNING_PRIVATE_KEY）は配布先が決まってから設定する。
+      # 自動更新用の署名（更新ファイルの .sig と latest.json）は、Secrets の鍵で作る。
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "DB Tunnel ${{ github.ref_name }}"
           releaseDraft: true
+          # 更新情報（latest.json）をリリースに添付する。下書きを公開すると、アプリから見えるようになる
+          includeUpdaterJson: true
           args: ${{ matrix.args }}

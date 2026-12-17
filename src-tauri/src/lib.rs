@@ -6,6 +6,7 @@ pub mod logbuf;
 pub mod model;
 pub mod process;
 pub mod store;
+pub mod update;
 
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +22,12 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            // 更新用の公開鍵があるビルドだけ自動更新を有効にする
+            let update_enabled = update::is_configured(app.config());
+            if update_enabled {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let store = Store::open(Store::default_dir(), Box::new(KeychainKeyProvider));
             let paths = commands::tool_paths(store.settings());
             let (width, height) = (
@@ -31,6 +38,7 @@ pub fn run() {
             app.manage(Arc::new(AppState {
                 store: Mutex::new(store),
                 conn,
+                update: update::UpdateState::new(update_enabled),
             }));
 
             // 前回のウィンドウサイズを復元する（最小サイズ未満は無視）
@@ -78,6 +86,9 @@ pub fn run() {
             commands::import_preview,
             commands::import_apply,
             commands::export_targets,
+            commands::get_app_version,
+            commands::check_update,
+            commands::install_update,
             commands::quit_app,
         ])
         .build(tauri::generate_context!())
