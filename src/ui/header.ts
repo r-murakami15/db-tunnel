@@ -6,6 +6,7 @@ import { errMsg, h, icon, replaceChildren } from "./dom";
 import { on, showView, store } from "./store";
 import { dragRegion } from "./titlebar";
 import { toast } from "./toast";
+import { openUpdateDialog } from "./update";
 
 export const INSTALL_URL = {
   aws: "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html",
@@ -56,6 +57,16 @@ function render(): void {
   );
 }
 
+// 新しい版が見つかったときだけ出す
+const updateBtn = h("button", { type: "button", class: "btn btn-update", hidden: true });
+updateBtn.addEventListener("click", () => openUpdateDialog());
+
+function renderUpdate(): void {
+  const u = store.update;
+  updateBtn.hidden = !u;
+  if (u) replaceChildren(updateBtn, icon("download"), `v${u.version} に更新`);
+}
+
 const settingsBtn = h("button", { type: "button", class: "btn" }, icon("gear"), "設定");
 settingsBtn.addEventListener("click", () => showView("settings"));
 
@@ -69,13 +80,15 @@ export const headerEl = dragRegion(
       h("span", { class: "brand-name" }, "DB Tunnel"),
     ),
     pillsEl,
-    settingsBtn,
+    h("div", { class: "header-actions" }, updateBtn, settingsBtn),
   ),
 );
 
 export function initHeader(): void {
   on("prereq", render);
+  on("update", renderUpdate);
   render();
+  renderUpdate();
 }
 
 export function focusSettingsButton(): void {

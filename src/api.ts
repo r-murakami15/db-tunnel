@@ -118,6 +118,22 @@ export interface ImportResult {
   skipped: number;
 }
 
+export interface UpdateInfo {
+  /** 新しい版のバージョン（例: "0.0.3"） */
+  version: string;
+  currentVersion: string;
+  /** 公開日時（RFC 3339） */
+  date: string | null;
+}
+
+export type UpdatePhase = "downloading" | "installing";
+
+export interface UpdateProgress {
+  phase: UpdatePhase;
+  downloaded: number;
+  total: number | null;
+}
+
 export const api = {
   listTargets: () => invoke<Target[]>("list_targets"),
   saveTarget: (input: TargetInput) => invoke<SaveResult>("save_target", { input }),
@@ -161,6 +177,12 @@ export const api = {
     invoke<ImportResult>("import_apply", { mode, indices }),
   exportTargets: (path: string) => invoke<number>("export_targets", { path }),
 
+  getAppVersion: () => invoke<string>("get_app_version"),
+  /** 新しい版があればその情報、なければ null。自動更新が無効なビルドや通信できないときは reject */
+  checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
+  /** ダウンロード → 接続をすべて停止 → インストール → 再起動。成功すると戻らない */
+  installUpdate: () => invoke<void>("install_update"),
+
   /** 接続中のセッションをすべて終了してアプリを閉じる */
   quitApp: () => invoke<void>("quit_app"),
 };
@@ -170,6 +192,8 @@ export const events = {
     listen<TargetRuntime>("target-status", (e) => cb(e.payload)),
   onLogLine: (cb: (line: LogLine) => void): Promise<UnlistenFn> =>
     listen<LogLine>("log-line", (e) => cb(e.payload)),
+  onUpdateProgress: (cb: (p: UpdateProgress) => void): Promise<UnlistenFn> =>
+    listen<UpdateProgress>("update-progress", (e) => cb(e.payload)),
   /** ウィンドウを閉じようとしたとき、接続中があれば発火（payload は接続中の件数）。UIで確認後 quitApp を呼ぶ */
   onQuitRequested: (cb: (activeCount: number) => void): Promise<UnlistenFn> =>
     listen<number>("quit-requested", (e) => cb(e.payload)),

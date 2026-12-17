@@ -12,6 +12,7 @@ import { emit, on, select, setPrereq, setRuntime, setTargets, store } from "./ui
 import { forgetLogs, initTerminal } from "./ui/terminal";
 import { initTitlebar } from "./ui/titlebar";
 import { toast } from "./ui/toast";
+import { initUpdate } from "./ui/update";
 
 const bannerEl = h("div", { class: "banner-area" });
 
@@ -72,6 +73,7 @@ export async function start(root: HTMLElement): Promise<void> {
   initSidebar();
   initDetail();
   initSettings();
+  initUpdate();
 
   // 前提ツールのチェックは時間がかかることがあるので待たない
   api
