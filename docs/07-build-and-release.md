@@ -38,7 +38,7 @@ Tauriのアップデーター機能（`tauri-plugin-updater`）で自動更新�
 - 更新情報（`latest.json`）と更新ファイルは GitHub Releases に置く。アプリは `https://github.com/r-murakami15/db-tunnel/releases/latest/download/latest.json` を見る。リポジトリが公開されているので認証はいらない。下書きのリリースは対象にならず、公開した時点で利用者に届く。
 - リリースのワークフロー（`tauri-action`）が、更新ファイル・署名（`.sig`）・`latest.json` を作ってリリースに添付する（`bundle.createUpdaterArtifacts`、`includeUpdaterJson`）。
 - 更新ファイルにはアップデーター用の署名（OSのコード署名とは別物で、無料で作れる鍵）を付け、アプリに埋め込んだ公開鍵（`tauri.conf.json` の `plugins.updater.pubkey`）で検証する。署名が合わない更新はインストールしない。
-- 秘密鍵とそのパスワードは、GitHubのSecrets（`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）に置く。秘密鍵を失うと以後の更新を配れなくなる（利用者が手動で入れ直す必要がある）ため、Secretsとは別に安全な場所へ保管する。
+- 秘密鍵とそのパスワードは、GitHubのSecrets（`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）に置く。今の鍵（2026-12-17 作成）はパスワードなしなので、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` は登録しない（ワークフローでは空文字になる）。秘密鍵を失うと以後の更新を配れなくなる（利用者が手動で入れ直す必要がある）ため、Secretsとは別に安全な場所へ保管する。
 - 公開鍵が空のビルド（鍵を設定する前のもの）では自動更新を無効にし、アプリはそのまま使える。設定画面の「更新を確認」にはその旨を表示する。
 
 ### 鍵の作り方（初回のみ）

@@ -44,7 +44,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQwNjg1Q0JGQjcxRDQyRjkKUldUNVFoMjN2MXhvMEx5UkVsc0M4TzFCTy9Wb1VwMXBab0MwdC90b3lIR0t3LzlvRG1vQkJTN3AK",
       "endpoints": ["https://github.com/r-murakami15/db-tunnel/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
